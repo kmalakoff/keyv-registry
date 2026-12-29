@@ -2,7 +2,9 @@ import Module from 'node:module';
 import type { LoadAdapterCallback } from './types.ts';
 
 // Create require function for ESM compatibility
-const _require = typeof require === 'undefined' ? Module.createRequire(import.meta.url) : require;
+// `node -e`, `node -p` and stdin scripts define require and __filename as globals, so a typeof check alone
+// sends the ESM build down the CJS branch there; only the CJS build has module-scoped bindings that differ from the globals.
+const _require = typeof require !== 'undefined' && require !== global.require ? require : Module.createRequire(import.meta.url);
 
 // Cache loaded adapters
 const adapterCache = new Map<string, unknown>();
