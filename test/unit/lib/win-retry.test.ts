@@ -42,7 +42,7 @@ describe('win-retry', () => {
           attempts++;
           renameSync(source, target);
         });
-        waitFor('the rename to be refused at least twice', () => attempts >= 2)
+        waitFor('the rename to be refused at least twice', () => (attempts >= 2 ? true : undefined))
           .then(() => new Promise<void>((resolve, reject) => lock.close((closeErr) => (closeErr ? reject(closeErr) : resolve()))))
           .then(() => renamed)
           .then(() => {

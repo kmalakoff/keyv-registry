@@ -7,14 +7,12 @@ import { KeyvSharedFile } from 'keyv-registry';
 import lockfile from 'proper-lockfile';
 import { storeHooks } from '../../src/lib/store-hooks.ts';
 import SourceStore from '../../src/shared-file-store.ts';
+import waitFor from './wait-for.ts';
 
 const [dir, role, scenario] = process.argv.slice(2);
 const file = path.join(dir, 'tokens.json');
 const mark = (name) => fs.writeFileSync(path.join(dir, name), '');
 const marked = (name) => fs.existsSync(path.join(dir, name));
-const waitFor = async (check) => {
-  while (!check()) await new Promise((resolve) => setTimeout(resolve, 2));
-};
 
 fs.writeFileSync(path.join(dir, `pid-${role}`), String(process.pid));
 const out = { role };
@@ -22,7 +20,7 @@ const out = { role };
 if (scenario === 'sign-in') {
   const store = new Keyv({ store: new KeyvSharedFile({ filename: file }) });
   mark(`ready-${role}`);
-  await waitFor(() => marked('ready-A') && marked('ready-B'));
+  await waitFor('both actors ready', () => (marked('ready-A') && marked('ready-B') ? true : undefined));
   await store.set(`${role}@x:mcp-${role}:token`, { accessToken: `${role}-1` });
 } else if (scenario === 'writer') {
   const store = new Keyv({ store: new KeyvSharedFile({ filename: file }) });

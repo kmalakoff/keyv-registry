@@ -5,7 +5,7 @@ import { Keyv } from 'keyv';
 import { KeyvFile } from 'keyv-file';
 import createStore, { clearAdapterCache, KeyvSharedFile } from 'keyv-registry';
 import * as path from 'path';
-import { TRANSIENT_CODES } from '../../src/constants.ts';
+import { LOCK_STALE_MS, TRANSIENT_CODES } from '../../src/constants.ts';
 import { storeHooks } from '../../src/lib/store-hooks.ts';
 import SourceStore, { requireSharedFilePackages } from '../../src/shared-file-store.ts';
 import { entry, sharedUrl } from '../lib/shared-file.ts';
@@ -200,7 +200,7 @@ describe('file+shared: store', () => {
       const store = open(filename);
       await store.set('short', 'x', 30);
       await store.set('long', 'y');
-      await waitFor('the entry to expire', async () => (await store.get('short')) === undefined);
+      await waitFor('the entry to expire', async () => ((await store.get('short')) === undefined ? true : undefined));
       assert.equal(await store.get('long'), 'y');
       await store.set('other', 'z');
       assert.deepEqual(keysOnDisk(filename).sort(), ['long', 'other']);
@@ -217,6 +217,24 @@ describe('file+shared: store', () => {
       await open(filename).set('alice', 'a');
       assert.equal(existsSync(lock), false);
       assert.deepEqual(keysOnDisk(filename), ['alice']);
+    });
+
+    it('refuses a write that held the lock for half the stale time, without claiming a takeover', async () => {
+      const filename = storeFile('lock/held/store.json', TWO_ACCOUNTS);
+      const store = sabotaged(filename, {
+        afterRead: () => {
+          const until = Date.now() + LOCK_STALE_MS / 2;
+          while (Date.now() < until) {} // blocks the write itself, as a paused process would
+        },
+      });
+      await assert.rejects(store.set('carol', 'c'), (err: StoreError) => {
+        assert.equal(err.code, 'ECOMPROMISED');
+        assert.ok(err.message.startsWith(`This write held the lock on ${filename} for `), err.message);
+        assert.ok(err.message.endsWith(`and a write held for ${LOCK_STALE_MS / 2} ms or longer is refused. It was not saved.`), err.message);
+        return true;
+      });
+      assert.equal(readFileSync(filename, 'utf8'), TWO_ACCOUNTS);
+      assert.deepEqual(readdirSync(path.dirname(filename)), ['store.json']);
     });
 
     it('leaves no lock folder or temp file after writes and reads', async () => {

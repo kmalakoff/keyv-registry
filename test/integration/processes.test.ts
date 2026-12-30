@@ -40,14 +40,14 @@ function start(dir: string, role: string, scenario: string): Child {
   // Waits for the marker, or for the process to exit first, which fails the spec instead of waiting on a dead process.
   const markerOrExit = async (name: string) => {
     const file = path.join(dir, name);
-    await waitFor(`${name} from ${role}, or its exit`, () => existsSync(file) || exited);
+    await waitFor(`${name} from ${role}, or its exit`, () => (existsSync(file) || exited ? true : undefined));
     if (existsSync(file)) return;
     const res = await done;
     throw new Error(`${role} exited before ${name} (status ${res.status}): ${res.err}`);
   };
   const pid = async () => {
     const file = path.join(dir, `pid-${role}`);
-    await waitFor(`the ${role} process to write its pid, or exit`, () => (existsSync(file) && readFileSync(file, 'utf8') !== '') || exited);
+    await waitFor(`the ${role} process to write its pid, or exit`, () => ((existsSync(file) && readFileSync(file, 'utf8') !== '') || exited ? true : undefined));
     if (!existsSync(file) || readFileSync(file, 'utf8') === '') throw new Error(`${role} exited before writing its pid`);
     return Number(readFileSync(file, 'utf8'));
   };
@@ -100,7 +100,7 @@ describe('file+shared: across processes', () => {
     const reader = new Keyv({ store: new KeyvSharedFile({ filename: path.join(dir, 'tokens.json') }) });
     await reader.set('alice@x:mcp-gmail:token', { accessToken: 'seed' });
     const writer = start(dir, 'W', 'writer');
-    await waitFor('the writer to start writing', () => existsSync(path.join(dir, 'writing')));
+    await waitFor('the writer to start writing', () => (existsSync(path.join(dir, 'writing')) ? true : undefined));
     let missing = 0;
     try {
       for (let i = 0; i < 500; i++) if ((await reader.get('alice@x:mcp-gmail:token')) === undefined) missing++;

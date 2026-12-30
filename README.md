@@ -187,7 +187,7 @@ Each write takes a lock, re-reads the file, changes only its own key and replace
 
 It needs `proper-lockfile`, `@keyv/serialize` and `temp-suffix` installed alongside keyv-registry, which loads them only when a `file+shared://` store opens (keyv-registry itself adds no dependency). If one is missing, `createStore` rejects naming it and the install command. Reading from disk on every call is slower than keyv-file's memory, so use it when more than one process shares the file.
 
-A failure rejects the call that caused it; no `error` event is emitted. A write that waited past the lock's stale time (10 s, for example because its process was paused) rejects with code `ECOMPROMISED` rather than overwrite the writer that took over. A lock left by a killed process is taken over once it is 10 s old. The path is its only option: query parameters are ignored. Code that has a path and no URI can use `new KeyvSharedFile({ filename })`.
+A failure rejects the call that caused it; no `error` event is emitted. A write that has held the lock for 5 s or longer (for example because its process was paused), or whose lock another process took over, is not saved and rejects with code `ECOMPROMISED`. A lock left by a killed process is taken over once it is 10 s old. The path is its only option: query parameters are ignored. Code that has a path and no URI can use `new KeyvSharedFile({ filename })`.
 
 ### Built-in
 

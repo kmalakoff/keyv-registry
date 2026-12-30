@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.1.4] - 2026-12-29
+
+### Fixed
+
+- A `file+shared:` write refused because it held the lock for 5 s or longer no longer says another process took the lock over; the error now says how long it was held. The README states the 5 s rule.
+
 ## [3.1.3] - 2026-12-29
 
 ### Fixed

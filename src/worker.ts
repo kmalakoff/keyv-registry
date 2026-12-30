@@ -1,7 +1,7 @@
 import Keyv from 'keyv';
 import { KEYV_FILE_PACKAGE, KEYV_OPTION_KEYS, SHARED_FILE_STORE } from './constants.ts';
 import openKeyvFile from './file-store.ts';
-import loadAdapter from './loadAdapter.ts';
+import loadAdapter from './load-adapter.ts';
 import { getAdapterConfig } from './registry.ts';
 import KeyvSharedFile from './shared-file-store.ts';
 import type { CreateStoreCallback, CreateStoreOptions } from './types.ts';

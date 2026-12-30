@@ -1,6 +1,6 @@
 import assert from 'assert';
 import createStore, { clearAdapterCache, registerAdapter } from 'keyv-registry';
-import { requirePackage } from '../../src/loadAdapter.ts';
+import { requirePackage } from '../../src/load-adapter.ts';
 
 describe('loadAdapter', () => {
   beforeEach(() => {

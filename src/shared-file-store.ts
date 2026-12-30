@@ -5,7 +5,7 @@ import { LOCK_STALE_MS, SHARED_FILE_PACKAGES } from './constants.ts';
 import { assertStoreShape, damagedStoreError } from './file-store.ts';
 import { storeHooks } from './lib/store-hooks.ts';
 import { retryingFs, retryTransient } from './lib/win-retry.ts';
-import { isMissingModule, requirePackage } from './loadAdapter.ts';
+import { isMissingModule, requirePackage } from './load-adapter.ts';
 
 interface Entry {
   value: unknown;
@@ -61,8 +61,8 @@ export function requireSharedFilePackages(names: readonly string[] = SHARED_FILE
 
 const live = (entry: Entry | undefined): entry is Entry => entry !== undefined && !(typeof entry.expire === 'number' && entry.expire <= Date.now());
 
-function compromisedError(filename: string, cause: Error): Error {
-  const error = new Error(`The lock on ${filename} was taken over while this write held it (the process was paused past the stale time). This write was not saved; the file holds the other writer's change.`) as Error & { code: string; cause: Error };
+function compromisedError(message: string, cause: Error): Error {
+  const error = new Error(message) as Error & { code: string; cause: Error };
   error.code = 'ECOMPROMISED';
   error.cause = cause;
   return error;
@@ -171,7 +171,9 @@ export default class KeyvSharedFile extends EventEmitter {
       // The heartbeat may not have run after a pause, so a write also refuses once half the stale time has passed since the lock was
       // taken. The check and the rename are one synchronous step, repeated on every retry; Windows refuses the rename while a foreign reader has the file open.
       await retryTransient(() => {
-        if (held.state.compromised || Date.now() - held.acquiredAt >= LOCK_STALE_MS / 2) throw compromisedError(filename, held.state.compromised ?? new Error(`held ${Date.now() - held.acquiredAt} ms`));
+        if (held.state.compromised) throw compromisedError(`The lock on ${filename} was taken over while this write held it (the process was paused past the stale time). This write was not saved; the file holds the other writer's change.`, held.state.compromised);
+        const heldMs = Date.now() - held.acquiredAt;
+        if (heldMs >= LOCK_STALE_MS / 2) throw compromisedError(`This write held the lock on ${filename} for ${heldMs} ms, and a write held for ${LOCK_STALE_MS / 2} ms or longer is refused. It was not saved.`, new Error(`held ${heldMs} ms`));
         fs.renameSync(file, filename);
       });
       return result;
