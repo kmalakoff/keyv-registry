@@ -3,7 +3,6 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { safeRmSync } from 'fs-remove-compat';
 import * as path from 'path';
 import { retryingFs, retryTransient } from '../../../src/lib/win-retry.ts';
-import waitFor from '../../lib/wait-for.ts';
 import { type FileLock, lockFile } from '../../lib/windows-lock.ts';
 
 const dir = path.resolve('.tmp', `win-retry-${process.pid}`);
@@ -38,18 +37,16 @@ describe('win-retry', () => {
       lockFile(target, path.join(dir, 'held.release'), (err, lock?: FileLock) => {
         if (err || !lock) return done(err as Error);
         let attempts = 0;
-        const renamed = retryTransient(() => {
+        // the handle closes inside the third attempt, so the refusals and the success do not race the retry bound
+        retryTransient(async () => {
           attempts++;
+          if (attempts === 3) await new Promise<void>((resolve, reject) => lock.close((closeErr) => (closeErr ? reject(closeErr) : resolve())));
           renameSync(source, target);
-        });
-        waitFor('the rename to be refused at least twice', () => (attempts >= 2 ? true : undefined))
-          .then(() => new Promise<void>((resolve, reject) => lock.close((closeErr) => (closeErr ? reject(closeErr) : resolve()))))
-          .then(() => renamed)
-          .then(() => {
-            assert.equal(readFileSync(target, 'utf8'), 'new');
-            assert.ok(attempts >= 3);
-            done();
-          }, done);
+        }).then(() => {
+          assert.equal(readFileSync(target, 'utf8'), 'new');
+          assert.equal(attempts, 3);
+          done();
+        }, done);
       });
     });
 

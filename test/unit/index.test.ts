@@ -4,6 +4,7 @@ import { safeRmSync } from 'fs-remove-compat';
 import createStore, { clearAdapterCache } from 'keyv-registry';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
+import { inspect } from 'util';
 
 describe('createStore', () => {
   beforeEach(() => {
@@ -79,6 +80,20 @@ describe('createStore', () => {
         assert.equal(store, undefined);
         done();
       });
+    });
+
+    for (const uri of ['redis://user:secretpw@host:bad/0', 'file://user:secretpw@host/x', 'postgres://user:secret pw@ho st/db', 'nosuch://user:secretpw@host/x', 'user:secretpw@host']) {
+      it(`never shows the password of a refused URI (${uri.split(':')[0]})`, async () => {
+        await assert.rejects(createStore(uri), (err: Error) => {
+          assert.match(err.message, /^(Invalid URI|Unknown protocol)/);
+          assert.ok(!inspect(err, { depth: null, showHidden: true }).includes('secret'));
+          return true;
+        });
+      });
+    }
+
+    it('names the protocol of an invalid URI', async () => {
+      await assert.rejects(createStore('redis://host:bad/0'), /^Error: Invalid URI for redis: /);
     });
 
     it('rejects unknown protocol with Promise API', async () => {

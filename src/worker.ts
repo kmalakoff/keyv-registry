@@ -40,7 +40,9 @@ export default function worker<T>(uri: string, options: CreateStoreOptions, call
   try {
     url = parseUri(uri);
   } catch (_err) {
-    callback(new Error(`Invalid URI: ${uri}`));
+    // Name the protocol only, and attach no cause: the URI can hold a password, and Node's URL error carries the whole URI.
+    const protocol = /^[a-z][a-z0-9+.-]*:(?=\/\/)/i.exec(uri)?.[0];
+    callback(new Error(`Invalid URI${protocol ? ` for ${protocol}` : ''} (not shown, as it can hold a password)`));
     return;
   }
 

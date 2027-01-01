@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.1.5] - 2026-12-31
+
+### Fixed
+
+- The error for an invalid URI no longer contains the URI, which can hold a password; it names the protocol only.
+
 ## [3.1.4] - 2026-12-29
 
 ### Fixed
